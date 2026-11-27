@@ -294,7 +294,7 @@
   }
 
   /* ---------- losse pagina met eigen module en stijl (bv. www.ed-gpt.nl/adviesgesprek) ---------- */
-  var PAGES = ['adviesgesprek', 'projecten'];
+  var PAGES = ['adviesgesprek', 'projecten', 'voorpagina-test'];
   function mountPage(root, data, name) {
     api.logos = LOGOS;
     api.css(BASE + name + '.css');
