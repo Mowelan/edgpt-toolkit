@@ -225,7 +225,9 @@
     '.sr button{font-family:inherit;transition:background-color .15s ease-out,color .15s ease-out,border-color .15s ease-out}' +
     '.sr :focus-visible{outline:2px solid var(--acc-tekst);outline-offset:2px}' +
     // titel boven de app
-    '.sr-titel{display:flex;align-items:baseline;flex-wrap:wrap;gap:4px 16px;margin:0 0 20px}' +
+    '.sr-titel{display:flex;align-items:center;gap:16px;margin:0 0 20px}' +
+    '.sr-titeltekst{display:flex;align-items:baseline;flex-wrap:wrap;gap:4px 16px;min-width:0}' +
+    '.sr-noten{flex:1;min-width:160px;height:64px;display:block;cursor:grab;touch-action:pan-y}' +
     '.sr .sr-titel h2{font:500 40px/1.05 var(--serif);letter-spacing:-.01em;color:var(--tekst);margin:0}' +
     '.sr-titel p{margin:0;font-size:15px;color:var(--tekst2)}' +
     // raster
@@ -385,7 +387,8 @@
       '.sr-kop-acties .sr-deel,.sr-kop-acties .sr-kopprint{flex:1;min-width:0}' +
       '.sr .sr-kop-acties .sr-knop{width:100%;justify-content:center;padding:0 8px;font-size:13px}' +
       '.sr{position:relative}.sr .sr-kop-acties .sr-modus{position:absolute;top:16px;right:12px;width:36px}' +
-      '.sr-titel{padding-right:44px}' +
+      '.sr-titel{padding-right:44px;flex-wrap:wrap;gap:8px}' +
+      '.sr-noten{flex:1 1 100%;height:48px;min-width:0}' +
       '.sr-deelmenu{right:auto;left:0}.sr-deel[data-wat="tool"] .sr-deelmenu{left:auto;right:0}' +
       '.sr-regels{overflow:visible;min-height:220px;padding:12px 12px 12px 8px}' +
       '.sr-vlak{margin:0 28px 0 32px}' +
@@ -403,7 +406,7 @@
 
   function html() {
     return '<style>' + CSS + '</style><div class="sr">' +
-      '<header class="sr-titel"><h2>' + NAAM + '</h2><p>' + ONDERTITEL + '</p></header>' +
+      '<header class="sr-titel"><div class="sr-titeltekst"><h2>' + NAAM + '</h2><p>' + ONDERTITEL + '</p></div><canvas class="sr-noten" aria-hidden="true"></canvas></header>' +
       '<div class="sr-app">' +
         '<div class="sr-kop">' +
           '<div class="sr-stand" role="tablist"><button type="button" role="tab" class="is-aan" data-stand="schrijf">Schrijven</button><button type="button" role="tab" data-stand="opmaak">Opmaken</button></div>' +
@@ -1138,6 +1141,102 @@
       try { localStorage.setItem(MODUS_OPSLAG, donker ? 'donker' : 'licht'); } catch (e) {}
       api.track('toolkit_rijm_modus', { goodie: SLUG, modus: donker ? 'donker' : 'licht' });
     });
+
+    /* ---------- pepernoten: speelgoed bovenin ---------- */
+    // Een handvol pepernoten naast de titel. Beweeg je er met de muis (of vinger) doorheen, dan rollen ze weg,
+    // botsen ze tegen elkaar en rollen ze daarna rustig terug naar hun plek.
+    (function () {
+      var cv = q('.sr-noten'); if (!cv || !cv.getContext) return;
+      var ctx = cv.getContext('2d'), dpr = Math.min(2, window.devicePixelRatio || 1), W = 0, H = 0, noten = [], muis = null, loopt = false;
+      var rustig = window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+      function maak() {
+        var r = cv.getBoundingClientRect(); W = r.width; H = r.height;
+        cv.width = Math.round(W * dpr); cv.height = Math.round(H * dpr);
+        var n = Math.max(6, Math.min(16, Math.round(W / 34))), oud = noten;
+        noten = [];
+        for (var i = 0; i < n; i++) {
+          var straal = 8 + ((i * 7) % 5), hx = W - 14 - i * (W - 28) / n - ((i * 13) % 9), hy = H - straal - 4 - ((i * 5) % 3) * 6;
+          var o = oud[i];
+          noten.push({ x: o ? Math.min(o.x, W - straal) : hx, y: o ? o.y : hy, hx: hx, hy: hy, vx: 0, vy: 0, r: straal, a: (i * 1.7) % 6.28, sp: [((i * 3) % 7) / 7, ((i * 5) % 9) / 9, ((i * 11) % 13) / 13] });
+        }
+        teken();
+      }
+      function noot(n) {
+        var r = n.r;
+        // schaduw op tafel
+        ctx.fillStyle = 'rgba(40,20,10,.18)';
+        ctx.beginPath(); ctx.ellipse(n.x + 1, n.y + r * .82, r * .9, r * .28, 0, 0, 6.283); ctx.fill();
+        // de koek: bol, geroosterde bovenkant
+        var g = ctx.createRadialGradient(n.x - r * .35, n.y - r * .45, r * .1, n.x, n.y, r);
+        g.addColorStop(0, '#D9A066'); g.addColorStop(.55, '#B0713A'); g.addColorStop(1, '#7A4420');
+        ctx.fillStyle = g;
+        ctx.beginPath(); ctx.arc(n.x, n.y, r, 0, 6.283); ctx.fill();
+        // spikkels van de kruiden, draaien mee met het rollen
+        ctx.fillStyle = 'rgba(70,35,15,.55)';
+        for (var k = 0; k < 3; k++) {
+          var hoek = n.a + n.sp[k] * 6.283, afst = r * (.25 + n.sp[(k + 1) % 3] * .45);
+          ctx.beginPath(); ctx.arc(n.x + Math.cos(hoek) * afst, n.y + Math.sin(hoek) * afst, 1.1, 0, 6.283); ctx.fill();
+        }
+        // glimlicht
+        ctx.fillStyle = 'rgba(255,240,215,.28)';
+        ctx.beginPath(); ctx.ellipse(n.x - r * .35, n.y - r * .45, r * .32, r * .2, -.6, 0, 6.283); ctx.fill();
+      }
+      function teken() {
+        ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+        ctx.clearRect(0, 0, W, H);
+        noten.slice().sort(function (a, b) { return a.y - b.y; }).forEach(noot);
+      }
+      function stap() {
+        var beweegt = false;
+        noten.forEach(function (n) {
+          if (muis) {
+            var dx = n.x - muis.x, dy = n.y - muis.y, d = Math.sqrt(dx * dx + dy * dy) || .01, bereik = 46;
+            if (d < bereik + n.r) {
+              var duw = (1 - d / (bereik + n.r)) * 2.4;
+              n.vx += dx / d * duw + muis.vx * .12; n.vy += dy / d * duw + muis.vy * .12;
+            }
+          }
+          n.vx += (n.hx - n.x) * .010; n.vy += (n.hy - n.y) * .010;
+        });
+        // botsen
+        for (var i = 0; i < noten.length; i++) for (var j = i + 1; j < noten.length; j++) {
+          var a = noten[i], b = noten[j], dx = b.x - a.x, dy = b.y - a.y, d = Math.sqrt(dx * dx + dy * dy) || .01, min = a.r + b.r;
+          if (d < min) {
+            var o = (min - d) / 2, nx = dx / d, ny = dy / d;
+            a.x -= nx * o; a.y -= ny * o; b.x += nx * o; b.y += ny * o;
+            var rv = (b.vx - a.vx) * nx + (b.vy - a.vy) * ny;
+            if (rv < 0) { a.vx += rv * nx * .9; a.vy += rv * ny * .9; b.vx -= rv * nx * .9; b.vy -= rv * ny * .9; }
+          }
+        }
+        noten.forEach(function (n) {
+          n.vx *= .9; n.vy *= .9;
+          n.x += n.vx; n.y += n.vy;
+          if (n.x < n.r) { n.x = n.r; n.vx = Math.abs(n.vx) * .6; }
+          if (n.x > W - n.r) { n.x = W - n.r; n.vx = -Math.abs(n.vx) * .6; }
+          if (n.y < n.r) { n.y = n.r; n.vy = Math.abs(n.vy) * .6; }
+          if (n.y > H - n.r - 2) { n.y = H - n.r - 2; n.vy = -Math.abs(n.vy) * .6; }
+          n.a += n.vx / n.r;
+          if (Math.abs(n.vx) + Math.abs(n.vy) > .03 || Math.abs(n.hx - n.x) + Math.abs(n.hy - n.y) > .3) beweegt = true;
+        });
+        teken();
+        if (muis) { muis.vx *= .5; muis.vy *= .5; }
+        if (beweegt || muis) requestAnimationFrame(stap); else loopt = false;
+      }
+      function start() { if (!loopt && !rustig) { loopt = true; requestAnimationFrame(stap); } }
+      cv.addEventListener('pointermove', function (e) {
+        var r = cv.getBoundingClientRect(), x = e.clientX - r.left, y = e.clientY - r.top;
+        muis = { x: x, y: y, vx: muis ? x - muis.x : 0, vy: muis ? y - muis.y : 0 };
+        start();
+      });
+      cv.addEventListener('pointerleave', function () { muis = null; start(); });
+      cv.addEventListener('pointerdown', function (e) {
+        // tikken = een klein duwtje voor iedereen in de buurt (fijn op de telefoon)
+        var r = cv.getBoundingClientRect(); muis = { x: e.clientX - r.left, y: e.clientY - r.top, vx: 0, vy: -6 };
+        start(); setTimeout(function () { muis = null; }, 120);
+        api.track('toolkit_rijm_pepernoten', { goodie: SLUG });
+      });
+      if (window.ResizeObserver) new ResizeObserver(maak).observe(cv); else maak();
+    })();
 
     /* ---------- start ---------- */
     try { var b0 = JSON.parse(localStorage.getItem(LIJST_OPSLAG) || 'null'); if (b0 && b0.gedichten && b0.gedichten.length) boek = b0; } catch (e) {}
