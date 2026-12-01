@@ -18,6 +18,21 @@ window.EDGPT_TOOLKIT = {
   },
   goodies: [
     {
+      slug: 'sintelligentie',
+      aliases: ['sint-rijmhulp'],
+      title: 'Sintelligentie',
+      type: 'Tool',
+      line: 'Een gedichttool gemaakt met AI, zonder AI. Je schrijft je Sinterklaasgedicht zelf, de tool zoekt rijmwoorden en telt je lettergrepen. Daarna maak je het op in een Sint-thema en print of deel je het.',
+      short: 'Sintelligentie: geen AI, wel rijmhulp voor je Sinterklaasgedicht',
+      cta: 'Start met rijmen',
+      date: '2026-12-01',
+      art: '<p class="tk-art-prompt">' +
+        'Lieve Sanne, de Sint zag jou dit <span style="--kc:var(--k-act)">jaar</span><br>' +
+        'met je laptop, altijd <span style="--kc:var(--k-act)">klaar</span><br>' +
+        'Piet keek mee vanaf het <span style="--kc:var(--k-what)">dak</span><br>' +
+        'en stopte iets moois in zijn <span style="--kc:var(--k-what)">zak</span></p>'
+    },
+    {
       slug: 'gifjes',
       title: 'Gifjes van jezelf maken',
       type: 'Prompts',
