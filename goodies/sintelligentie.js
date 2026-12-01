@@ -34,6 +34,27 @@
     ['Het is pakjesavond, de spanning stijgt:', 'wat zou het zijn dat {naam} krijgt?'],
     ['Deze surprise is met zorg gemaakt,', 'Sint hoopt dat {naam} er blij van raakt.']
   ];
+  // Bruggetjes (naar het cadeau) en afsluiters; zelfde stijl als de introducties, rijm gecontroleerd met de engine.
+  var BRUGGETJES = [
+    ['De Sint vond iets wat bij je past,', 'pak het maar uit, het zit er stevig vast.'],
+    ['Genoeg gerijmd, het wordt nu tijd', 'om te zien wat de Sint je heeft bereid.'],
+    ['Nu je dit alles hebt gelezen,', 'mag je cadeau ook bekeken wezen.']
+  ];
+  var AFSLUITERS = [
+    ['Veel plezier met je cadeau,', 'groetjes van Sint en Piet, zo!'],
+    ['De Sint gaat nu weer verder op pad,', 'en hoopt dat {naam} een fijne avond had.'],
+    ['Het gedicht is uit, de Sint is klaar,', 'tot ziens en tot volgend jaar!'],
+    ['De Sint stapt weer op zijn paard,', 'dit gedicht was het lezen waard.']
+  ];
+  // Voorvoegsels voor verzonnen Sint-samenstellingen (pietendak, pakjeszak): de klassieke Sint-truc.
+  // Geen werkwoorden, voorzetsels of bijwoorden als laatste deel van een Sint-samenstelling.
+  var GEEN_KOP = { naar: 1, waar: 1, daar: 1, maar: 1, doen: 1, gaan: 1, staan: 1, zien: 1, slaan: 1, toen: 1, heen: 1, alleen: 1, meteen: 1, geen: 1, mee: 1, toe: 1, aan: 1, uit: 1, door: 1, over: 1, niet: 1, wel: 1, dan: 1, kan: 1, zag: 1, lag: 1, mag: 1, had: 1, was: 1, ging: 1, kwam: 1, nam: 1, vond: 1, stond: 1, hield: 1, bleef: 1, zei: 1, wist: 1, moest: 1, kreeg: 1, liet: 1, riep: 1, krijgt: 1, ziet: 1, gaat: 1, staat: 1, komt: 1, doet: 1, laat: 1, zet: 1, net: 1, weg: 1, terug: 1, samen: 1, open: 1 };
+  var SINT_VOOR = ['pieten', 'pakjes', 'sinterklaas', 'pepernoten', 'chocolade', 'schoorsteen', 'mijter', 'stoomboot', 'snoep', 'speculaas', 'marsepein', 'cadeau'];
+  var INGREDIENTEN = [
+    ['cadeau', 'Het cadeau, of een hint ernaar', 'bijv. sokken'],
+    ['persoonlijk', 'Iets persoonlijks', 'bijv. altijd te laat'],
+    ['plagen', 'Waar mag de Sint mee plagen?', 'bijv. hardlopen']
+  ];
   var VOORBEELD = 'Lieve Sanne, de Sint zag jou dit jaar\nmet je laptop op schoot, altijd klaar';
 
   // Woorden die niet in het uitspraakwoordenboek staan: [lettergrepen, rijmdeel].
@@ -67,23 +88,42 @@
     return res;
   }
   function voegToe(map, key, w) { var l = map.get(key); if (l) l.push(w); else map.set(key, [w]); }
-  function bouw(tekst) {
-    var e = { woorden: new Map(), vol: new Map(), halfa: new Map(), halfb: new Map(), asso: new Map(), suffix: new Map() };
+  function voegDataToe(e, tekst, extra) {
     var regels = tekst.split('\n');
     for (var i = 0; i < regels.length; i++) {
       var d = regels[i].split('\t');
-      if (d.length < 5) continue;
-      var w = d[0], f = +d[2], rec = [+d[1], f, d[3] === '1', d[4]];
+      if (d.length < 5 || e.woorden.has(d[0])) continue;
+      var w = d[0], f = +d[2], rec = [+d[1], f, d[3] === '1', d[4], !!extra];
       e.woorden.set(w, rec);
       if (rec[2]) keysUit(d[4]).forEach(function (k) {
         voegToe(e.vol, k.vol, w); voegToe(e.halfa, k.halfa, w); voegToe(e.halfb, k.halfb, w); voegToe(e.asso, k.asso, w);
       });
+      if (extra) continue;
       for (var l = 2; l <= Math.min(6, w.length); l++) {
         var suf = w.slice(-l), huidig = e.suffix.get(suf);
         if (huidig === undefined || f > e.woorden.get(huidig)[1]) e.suffix.set(suf, w);
       }
     }
     return e;
+  }
+  function bouw(tekst) {
+    return voegDataToe({ woorden: new Map(), vol: new Map(), halfa: new Map(), halfb: new Map(), asso: new Map(), suffix: new Map() }, tekst, false);
+  }
+  // Woorden die vaak het laatste deel van een samenstelling zijn (zak in rugzak, dak in schuurdak):
+  // daar plakken we Sint-voorvoegsels voor.
+  var KOPPEN = null;
+  function koppen() {
+    if (KOPPEN) return KOPPEN;
+    KOPPEN = new Map();
+    E.woorden.forEach(function (rec, w) {
+      if (w.length < 6) return;
+      for (var i = 3; i <= w.length - 3; i++) {
+        var deel = w.slice(i), r = E.woorden.get(deel), voor = w.slice(0, i), rv = E.woorden.get(voor) || E.woorden.get(voor.replace(/s$/, ''));
+        // alleen echte samenstellingen: ook het voorste deel is een woord (rug + zak, school + jaar)
+        if (r && r[2] && !r[4] && rv && rv[2]) KOPPEN.set(deel, (KOPPEN.get(deel) || 0) + 1);
+      }
+    });
+    return KOPPEN;
   }
   function telOrtho(w) {
     var n = 0, inGroep = false, vorige = '';
@@ -156,9 +196,9 @@
     function lager(x) { return x.length > w.length ? x.slice(-w.length) === w : w.slice(-x.length) === x; }
     return Array.from(kand).map(function (x) {
       var r = E.woorden.get(x);
-      return { w: x, n: r[0], f: r[1], laag: lager(x), deel: tweede.get(x) || 0 };
+      return { w: x, n: r[0], f: r[1], laag: lager(x), deel: tweede.get(x) || 0, extra: !!r[4] };
     }).sort(function (a, b) {
-      return (a.deel - b.deel) || (a.laag - b.laag) || (b.f - a.f) || (a.w < b.w ? -1 : 1);
+      return (a.extra - b.extra) || (a.deel - b.deel) || (a.laag - b.laag) || (b.f - a.f) || (a.w < b.w ? -1 : 1);
     }).slice(0, max || 60);
   }
   function woordenVan(tekst) {
@@ -204,6 +244,7 @@
   var ICOON_ZOEK = '<svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="11" cy="11" r="8"/><path d="m21 21-4.3-4.3"/></svg>';
 
   var ICOON_SLOT = '<svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect width="18" height="11" x="3" y="11" rx="2" ry="2"/><path d="M7 11V7a5 5 0 0 1 10 0v4"/></svg>';
+  var ICOON_STER_LIJN = '<svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M11.525 2.295a.53.53 0 0 1 .95 0l2.31 4.679a2.123 2.123 0 0 0 1.595 1.16l5.166.756a.53.53 0 0 1 .294.904l-3.736 3.638a2.123 2.123 0 0 0-.611 1.878l.882 5.14a.53.53 0 0 1-.771.56l-4.618-2.428a2.122 2.122 0 0 0-1.973 0L6.396 21.01a.53.53 0 0 1-.77-.56l.881-5.139a2.122 2.122 0 0 0-.611-1.879L2.16 9.795a.53.53 0 0 1 .294-.906l5.165-.755a2.122 2.122 0 0 0 1.597-1.16z"/></svg>';
   var ICOON_PIJL = '<svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m6 9 6 6 6-6"/></svg>';
   var ICOON_X = '<svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M18 6 6 18"/><path d="m6 6 12 12"/></svg>';
   var ICOON_PLUS = '<svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 12h14"/><path d="M12 5v14"/></svg>';
@@ -231,7 +272,7 @@
     '.sr .sr-titel h2{font:500 40px/1.05 var(--serif);letter-spacing:-.01em;color:var(--tekst);margin:0}' +
     '.sr-titel p{margin:0;font-size:15px;color:var(--tekst2)}' +
     // raster
-    '.sr-app{display:grid;grid-template-columns:minmax(0,1.55fr) minmax(300px,1fr);grid-template-rows:auto minmax(0,1fr);gap:12px 16px;height:clamp(560px,calc(100vh - 200px),820px)}' +
+    '.sr-app{display:grid;grid-template-columns:minmax(0,1.25fr) minmax(340px,1fr);grid-template-rows:auto minmax(0,1fr);gap:12px 16px;height:clamp(560px,calc(100vh - 200px),820px)}' +
     // werkbalk
     '.sr-kop{grid-column:1/-1;display:flex;align-items:center;flex-wrap:wrap;gap:8px}' +
     '.sr-kop-acties{display:flex;align-items:center;gap:8px;margin-left:auto}' +
@@ -304,8 +345,46 @@
     '.sr-bewaard.is-fout{color:var(--waarschuw)}' +
     // rijmpaneel
     '.sr-rijm{padding:16px 16px 0}' +
-    '.sr-rijmdeel,.sr-introdeel{display:flex;flex-direction:column;flex:1;min-height:0}' +
-    '.sr-rijm.is-intro .sr-rijmdeel,.sr-rijm:not(.is-intro) .sr-introdeel{display:none}' +
+    '.sr-rijmdeel,.sr-introdeel,.sr-woordendeel{display:none;flex-direction:column;flex:1;min-height:0}' +
+    '.sr-rijm[data-deel="rijm"] .sr-rijmdeel,.sr-rijm[data-deel="intro"] .sr-introdeel,.sr-rijm[data-deel="woorden"] .sr-woordendeel,.sr-rijm[data-deel="paren"] .sr-parendeel{display:flex}' +
+    '.sr-parendeel{display:none;flex-direction:column;flex:1;min-height:0;overflow:auto;padding-bottom:16px}' +
+    '.sr-paargroep{border-top:1px solid var(--lijn);padding:10px 0 6px}' +
+    '.sr .sr-paarbron{border:none;background:none;padding:0;font:500 18px var(--serif);color:var(--tekst);cursor:pointer}' +
+    '.sr .sr-paarbron:hover{color:var(--acc-tekst)}' +
+    '.sr-paarlijst{display:flex;flex-wrap:wrap;gap:2px 4px;margin:4px -8px 0}' +
+    '.sr .sr-paar-weg{border:none;background:none;color:var(--tekst3);cursor:pointer;padding:4px 6px 4px 0;margin-left:-6px;display:flex}' +
+    '.sr .sr-paar-weg:hover{color:var(--acc-tekst)}' +
+    '.sr-parenleeg{font-size:13px;color:var(--tekst3);border-top:1px solid var(--lijn);padding-top:12px;margin:0}' +
+    '.sr-wg{display:inline-flex;align-items:center;border-radius:6px}' +
+    '.sr .sr-ster{border:none;background:none;padding:4px 6px 4px 0;margin-left:-6px;color:var(--tekst3);cursor:pointer;display:flex;opacity:.5}' +
+    '.sr .sr-ster:hover{opacity:1;color:var(--acc-tekst)}' +
+    '.sr .sr-ster.is-bewaard{opacity:1;color:var(--acc-tekst)}' +
+    '.sr .sr-ster.is-bewaard svg{fill:currentColor}' +
+    '.sr-paneeltabs{overflow-x:auto;scrollbar-width:none}.sr-paneeltabs::-webkit-scrollbar{display:none}' +
+    '.sr-parenaantal{font-size:12px;color:var(--tekst3);margin-left:3px}' +
+    '.sr-woordendeel{overflow:auto;gap:16px;padding-bottom:16px}' +
+    '.sr-paneeltabs{display:flex;align-items:baseline;gap:12px;border-bottom:1px solid var(--lijn);margin:0 0 12px}' +
+    '.sr .sr-paneeltabs button[data-paneel]{white-space:nowrap;border:none;background:none;padding:4px 0 8px;margin-bottom:-1px;border-bottom:2px solid transparent;font-size:13.5px;font-weight:500;color:var(--tekst2);cursor:pointer}' +
+    '.sr .sr-paneeltabs button[data-paneel].is-aan{color:var(--tekst);border-bottom-color:var(--acc-tekst)}' +
+    '.sr .sr-blad-sluit{display:none;margin-left:auto;border:none;background:none;color:var(--acc-tekst);font-size:15px;font-weight:600;cursor:pointer;padding:4px 0}' +
+    '.sr-uitleg{font-size:13px;line-height:1.45;color:var(--tekst3);margin:0 0 4px}' +
+    '.sr-ingr{display:flex;flex-direction:column;gap:6px}' +
+    '.sr-ingr label{font-size:13px;color:var(--tekst2)}' +
+    '.sr-ingr input{all:unset;box-sizing:border-box;width:100%;height:40px;padding:0 12px;font:500 17px var(--serif);background:var(--opp);border:1px solid var(--lijn2);border-radius:8px;color:var(--tekst)}' +
+    '.sr-ingr input:focus{border-color:var(--acc-tekst)}' +
+    '.sr-ingr input::placeholder{color:var(--tekst3)}' +
+    '.sr-ingr-rijm{display:flex;flex-wrap:wrap;gap:2px 4px;margin:0 -8px}' +
+    '.sr-ingr-rijm:empty{display:none}' +
+    '.sr .sr-ingr-rijm .sr-link.sr-w{margin:6px 8px;padding:0;font:500 13px var(--ui);color:var(--tekst2)}' +
+    '.sr-introkop{font-size:12px;color:var(--tekst3);padding:12px 16px 4px;border-bottom:1px solid var(--lijn)}' +
+    '.sr-lijstkop{width:100%;font-size:12px;color:var(--tekst3);margin:12px 8px 2px}' +
+    '.sr .sr-w.is-past::before{content:"";display:inline-block;width:6px;height:6px;border-radius:50%;background:var(--acc-tekst);margin:0 6px 2px 0;vertical-align:middle}' +
+    '.sr .sr-w.is-verzonnen{color:var(--tekst2)}' +
+    '.sr-pastpunt{display:inline-block;width:6px;height:6px;border-radius:50%;background:var(--acc-tekst);margin:0 4px 1px 2px;vertical-align:middle}' +
+    '.sr .sr-meer{margin:12px 8px 4px}' +
+    '.sr-mob{display:none}' +
+    '.sr-voet-acties{display:flex;gap:16px}' +
+    '.sr-rijmbalk,.sr-blad-dek{display:none}' +
     '.sr-rijmkop{display:flex;align-items:baseline;justify-content:space-between;font-size:12px;color:var(--tekst3);margin:0 0 4px}' +
     '.sr-zoek{display:flex;align-items:center;gap:8px;border-bottom:1px solid var(--lijn2);margin:0 0 12px;padding:0 0 4px}' +
     '.sr-zoek:focus-within{border-bottom-color:var(--acc-tekst)}' +
@@ -378,25 +457,60 @@
     '.sr-past{font-size:12px;color:var(--acc-tekst);margin:0}' +
     '.sr-disclaimer{display:flex;align-items:flex-start;gap:8px;margin:16px 0 0;font-size:13px;line-height:1.5;color:var(--tekst2)}' +
     '.sr-disclaimer svg{flex-shrink:0;margin-top:2px;color:var(--tekst3)}' +
+    // rondleiding: spotlight op een onderdeel, kaartje met uitleg ernaast
+    '.sr-tour{position:fixed;inset:0;z-index:1003}' +
+    '.sr-tour-gat{position:fixed;border-radius:10px;box-shadow:0 0 0 2px var(--acc-tekst),0 0 0 9999px rgba(20,12,8,.55);pointer-events:none;transition:top .25s,left .25s,width .25s,height .25s}' +
+    '.sr-tour-kaart{position:fixed;width:min(340px,calc(100vw - 32px));box-sizing:border-box;background:var(--vel);color:var(--tekst);border:1px solid var(--lijn);border-radius:12px;padding:16px 16px 12px;box-shadow:0 12px 40px rgba(0,0,0,.28)}' +
+    '.sr-tour-kaart h3{margin:0 0 6px;font:500 19px/1.3 var(--serif);color:var(--tekst)}' +
+    '.sr-tour-kaart p{margin:0 0 14px;font-size:14px;line-height:1.5;color:var(--tekst2)}' +
+    '.sr-tour-voet{display:flex;align-items:center;gap:8px}' +
+    '.sr-tour-teller{white-space:nowrap;font:500 12px var(--mono);font-variant-numeric:tabular-nums;color:var(--tekst3);margin-right:auto}' +
+    '.sr .sr-tour-voet button{white-space:nowrap;height:34px;padding:0 12px;border-radius:8px;font-size:14px;font-weight:500;cursor:pointer;border:1px solid var(--lijn);background:none;color:var(--tekst2)}' +
+    '.sr .sr-tour-voet button:hover{background:var(--opp2);color:var(--tekst)}' +
+    '.sr .sr-tour-voet button[data-tour="verder"]{background:var(--acc);border-color:var(--acc);color:var(--acc-ink)}' +
+    '.sr .sr-tour-voet button[data-tour="verder"]:hover{background:var(--acc-hover)}' +
+    '.sr .sr-tour-voet button[data-tour="stop"]{border:none;padding:0 4px;text-decoration:underline;text-decoration-color:var(--lijn2);text-underline-offset:3px}' +
+    '.sr .sr-tour-voet button[data-tour="stop"]:hover{background:none}' +
+    '.sr .sr-tour-voet button[hidden]{display:none}' +
     '@media (max-width:760px){' +
-      '.sr{padding:16px 12px;border-radius:12px;--lh:28px}' +
+      // op de telefoon schermbreed, los van de marges van de pagina eromheen
+      '.edtk:has(.sr){overflow:visible;border-radius:0}' +
+      '.tk-goodie > .sr,.sr{margin-left:calc(50% - 50vw);margin-right:calc(50% - 50vw);padding:16px 0 20px;border-radius:0;--lh:28px}' +
+      '.sr-titel,.sr-kop,.sr-disclaimer{padding-left:16px;padding-right:16px}' +
+      '.sr-gedicht{border-radius:0;border-left:0;border-right:0}' +
       '.sr .sr-titel h2{font-size:32px}' +
       '.sr-titel{margin-bottom:16px}' +
       '.sr-app{grid-template-columns:minmax(0,1fr);height:auto}' +
       '.sr-kop-acties{margin-left:0;width:100%}' +
       '.sr-kop-acties .sr-deel,.sr-kop-acties .sr-kopprint{flex:1;min-width:0}' +
       '.sr .sr-kop-acties .sr-knop{width:100%;justify-content:center;padding:0 8px;font-size:13px}' +
-      '.sr{position:relative}.sr .sr-kop-acties .sr-modus{position:absolute;top:16px;right:12px;width:36px}' +
-      '.sr-titel{padding-right:44px;flex-wrap:wrap;gap:8px}' +
+      '.sr{position:relative}.sr .sr-kop-acties .sr-modus{position:absolute;top:16px;right:16px;width:36px}' +
+      '.sr-titel{padding-right:60px;flex-wrap:wrap;gap:8px}' +
       '.sr-noten{flex:1 1 100%;height:48px;min-width:0}' +
       '.sr-deelmenu{right:auto;left:0}.sr-deel[data-wat="tool"] .sr-deelmenu{left:auto;right:0}' +
-      '.sr-regels{overflow:visible;min-height:220px;padding:12px 12px 12px 8px}' +
-      '.sr-vlak{margin:0 28px 0 32px}' +
-      '.sr-vlak::before{left:-6px}' +
-      '.sr-goot{left:-32px;width:22px}.sr-g{width:22px;font-size:11px}' +
-      '.sr-chips{right:-28px}' +
+      '.sr-regels{overflow:visible;min-height:220px;padding:10px 8px 12px 4px}' +
+      '.sr-vlak{margin:0 26px 0 28px}' +
+      '.sr-vlak::before{left:-5px}' +
+      '.sr-goot{left:-28px;width:20px}.sr-g{width:20px;font-size:11px}' +
+      '.sr-chips{right:-26px}' +
+      '.sr-voor{padding:10px 12px}' +
       '.sr-spiegel,.sr .sr-ta,.sr-ghost{font-size:18px !important}' +
-      '.sr-rijm{position:sticky;bottom:0;z-index:5;max-height:48vh;box-shadow:0 -8px 24px rgba(0,0,0,.08)}' +
+      '.sr-mob{display:inline}.sr-desk{display:none}' +
+      '.sr-voet{flex-wrap:wrap;row-gap:4px}.sr-bewaard{flex-basis:100%}.sr-voet-acties{margin-left:auto}' +
+      '.sr-rijm{display:none}' +
+      '.sr.is-blad .sr-rijm{display:flex;position:fixed;left:0;right:0;bottom:0;height:74vh;z-index:1001;border-radius:16px 16px 0 0;padding:12px 16px calc(env(safe-area-inset-bottom,0px));box-shadow:0 -12px 40px rgba(0,0,0,.2)}' +
+      '.sr.is-blad .sr-blad-dek{display:block;position:fixed;inset:0;z-index:1000;background:rgba(20,10,5,.35)}' +
+      '.sr .sr-blad-sluit{display:block;position:absolute;top:12px;right:16px;margin:0}' +
+      '.sr.is-blad .sr-rijm{padding-top:48px}' +
+      '.sr.is-blad .sr-rijm::before{content:"";position:absolute;top:8px;left:50%;width:40px;height:4px;margin-left:-20px;border-radius:2px;background:var(--lijn2)}' +
+      '.sr-rijmbalk:not([hidden]){display:flex;align-items:center;gap:8px;position:fixed;left:0;right:0;bottom:0;z-index:999;background:var(--vel);border-top:1px solid var(--lijn2);box-shadow:0 -8px 24px rgba(0,0,0,.12);padding:10px 10px 10px 14px;min-height:64px;box-sizing:border-box}' +
+      '.sr-rb-woord{font-size:12px;color:var(--tekst3);white-space:nowrap;max-width:96px;overflow:hidden;text-overflow:ellipsis;flex-shrink:0}' +
+      '.sr-rb-woord b{display:block;font:500 18px/1.2 var(--serif);color:var(--tekst)}' +
+      '.sr-rb-lijst{flex:1;min-width:0;display:flex;gap:2px;overflow-x:auto;scrollbar-width:none;-webkit-overflow-scrolling:touch}' +
+      '.sr-rb-lijst::-webkit-scrollbar{display:none}' +
+      '.sr .sr-rb-lijst .sr-w{white-space:nowrap;min-height:44px;padding:0 12px;font-size:21px;border-radius:10px;background:var(--opp);margin-right:4px}' +
+      '.sr .sr-ster{padding:10px 8px 10px 2px}' +
+      '.sr .sr-rb-meer{flex-shrink:0;height:44px;padding:0 14px;border:1px solid var(--lijn2);border-radius:10px;background:var(--opp);color:var(--tekst);font-size:15px;font-weight:600}' +
       '.sr-zoek input{font-size:22px}' +
       '.sr-sintrij{flex-wrap:nowrap;overflow-x:auto;padding-bottom:12px}' +
       '.sr-sintrij .sr-w,.sr-sintrij span{white-space:nowrap}' +
@@ -428,20 +542,22 @@
           '</div></div>' +
         '<section class="sr-gedicht">' +
           '<div class="sr-voor"><label for="sr-voor">Voor</label><input type="text" id="sr-voor" data-voor placeholder="naam van de ontvanger" autocomplete="off" enterkeyhint="done">' +
-            '<div class="sr-gedichten"><button type="button" class="sr-tekstknop" data-sr="gedichten" aria-haspopup="true" aria-expanded="false"><span>Mijn gedichten</span><span class="sr-aantal"></span>' + ICOON_PIJL + '</button>' +
+            '<div class="sr-gedichten"><button type="button" class="sr-tekstknop" data-sr="gedichten" aria-haspopup="true" aria-expanded="false"><span class="sr-desk">Mijn gedichten</span><span class="sr-mob">Gedichten</span><span class="sr-aantal"></span>' + ICOON_PIJL + '</button>' +
             '<div class="sr-gedichtenmenu" hidden></div></div></div>' +
           '<div class="sr-regels">' +
-            '<div class="sr-tip" hidden><span>Klik op een woord voor rijmwoorden. Een rijmwoord dat je aantikt, komt aan het eind van je regel.</span><button type="button" data-sr="tip" aria-label="Tip sluiten">' + ICOON_X + '</button></div>' +
+            '<div class="sr-tip" hidden><span class="sr-desk">Klik op een woord voor rijmwoorden. Een rijmwoord dat je aantikt, komt aan het eind van je regel.</span><span class="sr-mob">Tik op een woord in je gedicht. De rijmwoorden verschijnen boven je toetsenbord.</span><button type="button" data-sr="tip" aria-label="Tip sluiten">' + ICOON_X + '</button></div>' +
             '<div class="sr-kopregel"><span>Lettergrepen</span><span>Rijm</span></div>' +
             '<div class="sr-vlak"><div class="sr-goot" aria-hidden="true"></div><div class="sr-spiegel" aria-hidden="true"></div>' +
             '<textarea class="sr-ta" spellcheck="false" autocapitalize="sentences" aria-label="Je gedicht" placeholder="Begin hier met je eerste regel…"></textarea>' +
             '<div class="sr-ghost" hidden>Volgende regel…</div><div class="sr-chips"></div></div></div>' +
-          '<div class="sr-voet"><span class="sr-bewaard">Bewaard op dit apparaat</span><button type="button" class="sr-link" data-sr="leeg">Leegmaken</button></div>' +
+          '<div class="sr-voet"><span class="sr-bewaard">Bewaard op dit apparaat</span><span class="sr-voet-acties"><button type="button" class="sr-link sr-mob" data-sr="blad-open">Rijmwoorden en meer</button><button type="button" class="sr-link" data-sr="uitleg">Uitleg</button><button type="button" class="sr-link" data-sr="leeg">Leegmaken</button></span></div>' +
           '<div class="sr-voorbeeld"><div class="sr-bladhouder"></div></div>' +
         '</section>' +
-        '<aside class="sr-rijm">' +
+        '<aside class="sr-rijm" data-deel="rijm">' +
+          '<div class="sr-paneeltabs" role="tablist"><button type="button" role="tab" class="is-aan" data-paneel="rijm">Rijm</button><button type="button" role="tab" data-paneel="woorden">Jouw woorden</button><button type="button" role="tab" data-paneel="paren">Rijmparen<span class="sr-parenaantal"></span></button><button type="button" role="tab" data-paneel="intro">Introducties</button>' +
+            '<button type="button" class="sr-blad-sluit" data-sr="blad-dicht">Klaar</button></div>' +
           '<div class="sr-rijmdeel">' +
-            '<div class="sr-rijmkop"><span>Rijmt op</span><button type="button" class="sr-link" data-paneel="intro">Introducties</button></div>' +
+            '<div class="sr-rijmkop"><span>Rijmt op</span></div>' +
             '<form class="sr-zoek" autocomplete="off">' + ICOON_ZOEK + '<input type="search" enterkeyhint="search" placeholder="typ een woord" aria-label="Rijmwoorden zoeken op"></form>' +
             '<div class="sr-tabs" role="tablist">' + SOORTEN.map(function (s, i) {
               return '<button type="button" role="tab" class="sr-tab' + (i ? '' : ' is-aan') + '" data-soort="' + s[0] + '">' + s[1] + '</button>';
@@ -452,9 +568,15 @@
               SINT.map(function (w) { return '<button type="button" class="sr-w" data-zoek="' + w + '">' + w + '</button>'; }).join('') +
             '</div>' +
           '</div>' +
+          '<div class="sr-woordendeel">' +
+            '<p class="sr-uitleg">Vul in waar het gedicht over gaat. Je krijgt meteen woorden die erop rijmen. Tik er een aan en hij komt aan het eind van je regel.</p>' +
+            INGREDIENTEN.map(function (g) {
+              return '<div class="sr-ingr"><label for="sr-i-' + g[0] + '">' + g[1] + '</label><input type="text" id="sr-i-' + g[0] + '" data-ingr="' + g[0] + '" placeholder="' + g[2] + '" autocomplete="off"><div class="sr-ingr-rijm" data-ingr-rijm="' + g[0] + '"></div></div>';
+            }).join('') +
+          '</div>' +
+          '<div class="sr-parendeel"><p class="sr-uitleg">Bewaar rijmwoorden met het sterretje, dan staan ze hier per woord bij elkaar. Tik er een aan en hij komt aan het eind van je regel.</p><div class="sr-paren"></div></div>' +
           '<div class="sr-introdeel">' +
-            '<div class="sr-rijmkop"><span>Introducties</span><button type="button" class="sr-link" data-paneel="rijm">Naar rijmwoorden</button></div>' +
-            '<p>Tik er een om hem bovenaan je gedicht te zetten</p><div class="sr-intros"></div>' +
+            '<p class="sr-uitleg">Tik een regelpaar en hij staat in je gedicht. Een begin komt bovenaan, een afsluiter onderaan, een bruggetje na de regel waar je cursor staat.</p><div class="sr-intros"></div>' +
           '</div>' +
         '</aside>' +
         '<aside class="sr-opmaak">' +
@@ -473,6 +595,8 @@
           '<p class="sr-opm-noot">Voor een PDF kies je in het printvenster Opslaan als PDF</p>' +
         '</aside>' +
       '</div>' +
+      '<div class="sr-rijmbalk" hidden><div class="sr-rb-woord"></div><div class="sr-rb-lijst"></div><button type="button" class="sr-rb-meer" data-sr="blad-open">Meer</button></div>' +
+      '<div class="sr-blad-dek" data-sr="blad-dicht"></div>' +
       '<p class="sr-disclaimer">' + ICOON_SLOT + '<span>Je gedichten worden alleen lokaal bewaard, in deze browser op dit apparaat. Niemand anders kan ze zien. Sla je gedichten voor de zekerheid altijd ook zelf op: kopieer ze, deel ze of print ze als PDF.</span></p>' +
     '</div>';
   }
@@ -710,13 +834,14 @@
       volgVast();
       ververs(); bewaar();
       if (autoIntro && ta.value.trim()) { autoIntro = false; kiesPaneel('rijm'); }
+      verversPast();
       if (e.inputType === 'insertLineBreak' || e.inputType === 'insertParagraph') rijmOpRegelBoven();
       if (srEl && srEl.classList.contains('is-opmaak')) tekenBlad();
     });
     ta.addEventListener('focus', function () { ververs(); });
     ta.addEventListener('blur', function () { laatsteSel = ta.selectionStart; laatsteSelEind = ta.selectionEnd; ververs(); });
     ta.addEventListener('keyup', function (e) {
-      if (/^Arrow|^Page|^Home|^End/.test(e.key)) { ververs(); rijmOpRegelBoven(); }
+      if (/^Arrow|^Page|^Home|^End/.test(e.key)) { ververs(); rijmOpRegelBoven(); verversPast(); }
     });
 
     // woord onder een punt (muis of vinger) vinden in de spiegel
@@ -759,7 +884,7 @@
           rijmOpRegelBoven();
         } else rijmOpRegelBoven();
       }
-      ververs();
+      ververs(); verversPast();
     });
     // klik in de lege ruimte naast het tekstvak = naar het eind van het gedicht
     lijst.addEventListener('mousedown', function (e) {
@@ -778,6 +903,8 @@
     var WOORD_SEL = /^[A-Za-zÀ-ſ'’-]+$/;
     function checkSelectie() {
       if (document.activeElement !== ta) return;
+      laatsteSel = ta.selectionStart; laatsteSelEind = ta.selectionEnd; // cursor altijd onthouden
+      if (balk && balk.hidden && isMobiel()) toonBalk(true);
       var sel = ta.value.slice(ta.selectionStart, ta.selectionEnd).trim().replace(/^['’]+|['’]+$/g, '');
       if (!sel || !WOORD_SEL.test(sel)) { if (vervang && ta.selectionStart === ta.selectionEnd) { vervang = false; toon(); } return; }
       laatsteSel = ta.selectionStart; laatsteSelEind = ta.selectionEnd;
@@ -801,24 +928,114 @@
       var c = document.activeElement === ta ? ta.selectionStart : laatsteSel;
       return vast && c >= vast.s && c <= vast.e && ta.value.slice(vast.s, vast.e) === vast.woord;
     }
+    // Past precies: hoeveel lettergrepen mist de regel waar je cursor staat nog, vergeleken met de regel
+    // waar hij op moet rijmen (de regel met het omkaderde woord, anders de regel erboven)?
+    function nodigLettergrepen() {
+      if (!E) return null;
+      var c = document.activeElement === ta ? ta.selectionStart : (laatsteSel != null ? laatsteSel : ta.value.length);
+      var regels = regelsVan(ta.value), r = regelVanPos(c), doel = null;
+      if (vast && ta.value.slice(vast.s, vast.e) === vast.woord) doel = regelVanPos(vast.s);
+      else for (var i = r - 1; i >= 0; i--) { if (regels[i].trim()) { doel = i; break; } if (i < r - 1) break; }
+      if (doel === null || doel === r || !regels[doel] || !regels[doel].trim()) return null;
+      var L = lettergrepen(regels[doel]), S = regels[r] && regels[r].trim() ? lettergrepen(regels[r]) : 0, n = L - S;
+      return n >= 1 && n <= 6 ? { n: n, L: L } : null;
+    }
+    var extraGeladen = false, extraLaadt = false;
+    function sintSamenstellingen(res) {
+      var kp = koppen(), uit = [], k = 0;
+      res.forEach(function (r) {
+        if (uit.length >= 8 || r.n > 2 || r.extra || GEEN_KOP[r.w] || (kp.get(r.w) || 0) < 3) return;
+        for (var j = 0; j < 2 && uit.length < 8; j++) {
+          var voor = SINT_VOOR[(k++ * 5 + r.w.length) % SINT_VOOR.length];
+          uit.push({ w: voor + r.w, n: lettergrepen(voor) + r.n });
+        }
+      });
+      return uit;
+    }
+    function knop(r, past, klasse, bron) {
+      var b = '<button type="button" class="sr-w' + (past && r.n === past.n ? ' is-past' : '') + (klasse ? ' ' + klasse : '') + '" data-w="' + api.esc(r.w) + '" data-n="' + r.n + '">' + api.esc(r.w) + '<small title="' + r.n + (r.n === 1 ? ' lettergreep' : ' lettergrepen') + '">' + r.n + '</small></button>';
+      if (!bron) return b;
+      var bw = isBewaard(bron, r.w);
+      return '<span class="sr-wg">' + b + '<button type="button" class="sr-ster' + (bw ? ' is-bewaard' : '') + '" data-bron="' + api.esc(bron) + '" data-paar="' + api.esc(r.w) + '" aria-pressed="' + bw + '" title="Bewaar ' + api.esc(bron) + ' en ' + api.esc(r.w) + ' als rijmpaar" aria-label="Bewaar rijmpaar">' + ICOON_STER_LIJN + '</button></span>';
+    }
+    // Rijmparen: per gedicht bewaarde rijmwoorden, gegroepeerd per woord waar ze op rijmen
+    function paren() { var g = actief(); if (!g) return []; g.paren = g.paren || []; return g.paren; }
+    function isBewaard(bron, w) { bron = bron.toLowerCase(); return paren().some(function (p) { return p.bron === bron && p.woord === w; }); }
+    function wisselPaar(bron, w) {
+      bron = bron.toLowerCase();
+      var lijst = paren(), i = -1;
+      lijst.forEach(function (p, j) { if (p.bron === bron && p.woord === w) i = j; });
+      if (i > -1) lijst.splice(i, 1); else { lijst.push({ bron: bron, woord: w }); api.track('toolkit_rijm_paar', { goodie: SLUG }); }
+      root.querySelectorAll('.sr-ster').forEach(function (st) {
+        if (st.getAttribute('data-bron').toLowerCase() === bron && st.getAttribute('data-paar') === w) { st.classList.toggle('is-bewaard', i < 0); st.setAttribute('aria-pressed', i < 0); }
+      });
+      tekenParen(); bewaar();
+    }
+    function tekenParen() {
+      var lijst = paren(), el = q('.sr-paren'), groepen = [];
+      lijst.forEach(function (p) { var gr = groepen.filter(function (x) { return x.bron === p.bron; })[0]; if (!gr) { gr = { bron: p.bron, woorden: [] }; groepen.push(gr); } gr.woorden.push(p.woord); });
+      q('.sr-parenaantal').textContent = lijst.length ? lijst.length : '';
+      el.innerHTML = groepen.length ? groepen.map(function (gr) {
+        return '<div class="sr-paargroep"><button type="button" class="sr-paarbron" data-zoek="' + api.esc(gr.bron) + '" title="Alle rijmwoorden op ' + api.esc(gr.bron) + '">' + api.esc(gr.bron) + '</button><div class="sr-paarlijst">' +
+          gr.woorden.map(function (w) {
+            var n = E ? lettergrepen(w) : '';
+            return '<span class="sr-wg"><button type="button" class="sr-w" data-w="' + api.esc(w) + '">' + api.esc(w) + (n ? '<small>' + n + '</small>' : '') + '</button><button type="button" class="sr-paar-weg" data-bron="' + api.esc(gr.bron) + '" data-paar="' + api.esc(w) + '" aria-label="Weghalen">' + ICOON_X + '</button></span>';
+          }).join('') + '</div></div>';
+      }).join('') : '<p class="sr-parenleeg">Nog niets bewaard. Tik op het sterretje naast een rijmwoord, in Rijmwoorden of bij Jouw woorden.</p>';
+    }
+    var laatsteRes = [];
     function toon() {
       if (!E) return;
-      if (!zoekwoord) { status.textContent = 'Klik op een woord in je gedicht, of schrijf een regel en druk op Enter.'; woordenEl.innerHTML = ''; return; }
-      var res = rijmen(zoekwoord, soort, 80), en = entry(zoekwoord);
-      var naam = SOORTEN.filter(function (s) { return s[0] === soort; })[0][1].toLowerCase();
-      if (!res.length) {
-        status.textContent = 'Geen ' + naam + ' gevonden op "' + zoekwoord + '". Probeer ' + (soort === 'vol' ? 'halfrijm, of ' : '') + 'een ander slotwoord.';
-        woordenEl.innerHTML = '';
-      } else {
-        var hint = (vervang || (vast && vast.woord.toLowerCase() === zoekwoord.toLowerCase() && caretInVast())) ? 'Tik een woord om <b>' + api.esc(zoekwoord) + '</b> te vervangen'
-          : 'Tik een woord: het komt aan het eind van je regel';
-        status.innerHTML = hint + (en && !en.bekend ? ' · uitspraak geschat' : '');
-        woordenEl.innerHTML = res.map(function (r) {
-          return '<button type="button" class="sr-w" data-w="' + api.esc(r.w) + '">' + api.esc(r.w) + '<small title="' + r.n + (r.n === 1 ? ' lettergreep' : ' lettergrepen') + '">' + r.n + '</small></button>';
-        }).join('');
-        woordenEl.scrollLeft = 0; woordenEl.scrollTop = 0;
+      if (!zoekwoord) { status.textContent = 'Klik op een woord in je gedicht, of schrijf een regel en druk op Enter.'; woordenEl.innerHTML = ''; laatsteRes = []; tekenBalk(); return; }
+      var alle = rijmen(zoekwoord, soort, 3000), en = entry(zoekwoord), past = nodigLettergrepen();
+      var gewoon = alle.filter(function (r) { return !r.extra; }).slice(0, 80), extra = alle.filter(function (r) { return r.extra; });
+      if (extraGeladen) {
+        // zeldzame woorden: samenstellingen met een bekend, veelgebruikt laatste deel eerst (broekzak voor bultzak)
+        extra.forEach(function (r) {
+          r.kop = 0;
+          for (var i = 2; i <= r.w.length - 3; i++) { var kr = E.woorden.get(r.w.slice(i)); if (kr && !kr[4] && E.woorden.has(r.w.slice(0, i).replace(/s$/, ''))) { r.kop = kr[1]; r.kopw = r.w.slice(i); break; } }
+        });
+        extra.sort(function (a, b) { return (b.kop - a.kop) || (a.w.length - b.w.length); });
+        // om en om per laatste deel, zodat het niet allemaal -vlak is
+        var groepen = new Map(); extra.forEach(function (r) { var k = r.kopw || '~'; if (!groepen.has(k)) groepen.set(k, []); groepen.get(k).push(r); });
+        var rr = [], lijsten = Array.from(groepen.values());
+        for (var ronde = 0; rr.length < 80 && ronde < 40; ronde++) lijsten.forEach(function (l) { if (l[ronde] && rr.length < 80) rr.push(l[ronde]); });
+        extra = rr;
       }
+      if (past) gewoon.sort(function (a, b) { return (b.n === past.n) - (a.n === past.n); });
+      laatsteRes = gewoon;
+      var naamSoort = SOORTEN.filter(function (s) { return s[0] === soort; })[0][1].toLowerCase();
+      var hint = (vervang || (vast && vast.woord.toLowerCase() === zoekwoord.toLowerCase() && caretInVast())) ? 'Tik een woord om <b>' + api.esc(zoekwoord) + '</b> te vervangen'
+        : 'Tik een woord: het komt aan het eind van je regel';
+      status.innerHTML = (gewoon.length ? hint : 'Geen ' + naamSoort + ' gevonden op "' + api.esc(zoekwoord) + '"' + (soort === 'vol' ? ', probeer halfrijm' : '')) +
+        (en && !en.bekend ? ' · uitspraak geschat' : '') +
+        (past ? '<br><span class="sr-pastpunt"></span>past precies: nog ' + past.n + (past.n === 1 ? ' lettergreep' : ' lettergrepen') + ' tot ' + past.L + ', net als de regel waar hij op rijmt' : '');
+      var bronW = zoekwoord.toLowerCase();
+      var h = gewoon.map(function (r) { return knop(r, past, '', bronW); }).join('');
+      if (soort === 'vol' && gewoon.length) {
+        var ss = sintSamenstellingen(gewoon);
+        if (ss.length) h += '<div class="sr-lijstkop">Sint-samenstellingen, verzonnen maar het rijmt</div>' + ss.map(function (r) { return knop(r, past, 'is-verzonnen', bronW); }).join('');
+      }
+      if (extraGeladen) { if (extra.length) h += '<div class="sr-lijstkop">Langere en zeldzame woorden</div>' + extra.map(function (r) { return knop(r, past, '', bronW); }).join(''); }
+      else h += '<button type="button" class="sr-link sr-meer" data-sr="extra">' + (extraLaadt ? 'Langere woorden laden…' : 'Meer: langere en zeldzame woorden') + '</button>';
+      woordenEl.innerHTML = h;
+      woordenEl.scrollLeft = 0; woordenEl.scrollTop = 0;
+      tekenBalk();
     }
+    function laadExtra() {
+      if (extraGeladen || extraLaadt) return;
+      extraLaadt = true; toon();
+      fetch(api.base + 'goodies/sint-rijmhulp-extra.txt?v=1').then(function (r) { if (!r.ok) throw new Error(r.status); return r.text(); })
+        .then(function (t) { voegDataToe(E, t, true); extraGeladen = true; extraLaadt = false; toon(); api.track('toolkit_rijm_extra', { goodie: SLUG }); })
+        .catch(function () { extraLaadt = false; status.textContent = 'De extra woorden laden nu niet. Probeer het zo nog eens.'; });
+    }
+    // alleen de stip en de statusregel bijwerken als de cursor verspringt (zonder de lijst opnieuw te tekenen)
+    var pastTimer = null;
+    function verversPast() {
+      clearTimeout(pastTimer);
+      pastTimer = setTimeout(function () { if (E && zoekwoord) { var st = woordenEl.scrollTop; toon(); woordenEl.scrollTop = st; } }, 120);
+    }
+
     q('.sr-zoek').addEventListener('submit', function (e) {
       e.preventDefault();
       vast = null; markeerVast();
@@ -832,11 +1049,17 @@
       toon();
     });
     // mousedown voorkomt dat het gedicht zijn focus en cursor verliest voor de klik
-    q('.sr-rijm').addEventListener('mousedown', function (e) { if (e.target.closest('.sr-w')) e.preventDefault(); });
+    q('.sr-rijm').addEventListener('mousedown', function (e) { if (e.target.closest('.sr-w,.sr-ster,.sr-paar-weg')) e.preventDefault(); });
     q('.sr-rijm').addEventListener('click', function (e) {
+      if (e.target.closest('[data-sr="extra"]')) { laadExtra(); return; }
+      var st = e.target.closest('.sr-ster,.sr-paar-weg');
+      if (st) { wisselPaar(st.getAttribute('data-bron'), st.getAttribute('data-paar')); return; }
+      var zb = e.target.closest('.sr-paarbron');
+      if (zb) { vast = null; markeerVast(); kiesPaneel('rijm'); zoek(zb.getAttribute('data-zoek')); return; }
       var b = e.target.closest('.sr-w'); if (!b) return;
-      if (b.hasAttribute('data-zoek')) { vast = null; markeerVast(); zoek(b.getAttribute('data-zoek')); return; }
+      if (b.hasAttribute('data-zoek')) { vast = null; markeerVast(); kiesPaneel('rijm'); zoek(b.getAttribute('data-zoek')); return; }
       voegIn(b.getAttribute('data-w'));
+      if (srEl.classList.contains('is-blad')) sluitBlad();
     });
     function voegIn(w) {
       var actief = document.activeElement === ta;
@@ -935,11 +1158,18 @@
     function tekenNaam() {
       var plek = q('.sr-naamplek'), n = naam.trim();
       plek.innerHTML = n ? '<button type="button" class="sr-w is-naam" data-zoek="' + api.esc(n) + '">' + api.esc(n) + '</button>' : '';
-      q('.sr-intros').innerHTML = OPENINGEN.map(function (o, i) {
-        return '<button type="button" class="sr-intro-item" data-intro="' + i + '">' + o.map(function (r) {
-          return api.esc(r).replace('{naam}', '<b>' + api.esc(naamOf('[naam]')) + '</b>');
-        }).join('<br>') + '</button>';
-      }).join('');
+      function rijen(lijstR, soortR) {
+        return lijstR.map(function (o, i) {
+          return '<button type="button" class="sr-intro-item" data-regels="' + soortR + ':' + i + '">' + o.map(function (r) {
+            return api.esc(r).replace('{naam}', '<b>' + api.esc(naamOf('[naam]')) + '</b>');
+          }).join('<br>') + '</button>';
+        }).join('');
+      }
+      q('.sr-intros').innerHTML = '<div class="sr-introkop">Begin</div>' + rijen(OPENINGEN, 'intro') +
+        '<div class="sr-introkop">Bruggetje naar het cadeau</div>' + rijen(BRUGGETJES, 'brug') +
+        '<div class="sr-introkop">Afsluiter</div>' + rijen(AFSLUITERS, 'eind');
+      var g = actief(), mijn = g && g.woorden ? INGREDIENTEN.map(function (x) { return (g.woorden[x[0]] || '').trim(); }).filter(Boolean) : [];
+      plek.innerHTML += mijn.map(function (m) { var ew = eindwoord(m) || m; return '<button type="button" class="sr-w is-naam" data-zoek="' + api.esc(ew) + '">' + api.esc(ew) + '</button>'; }).join('');
       var ti = q('[data-o="titel"]'); if (ti) ti.placeholder = 'Voor ' + naamOf('Sanne');
     }
     naamVeld.addEventListener('input', function () {
@@ -949,7 +1179,7 @@
     naamVeld.addEventListener('keydown', function (e) { if (e.key === 'Enter') { e.preventDefault(); ta.focus(); ta.setSelectionRange(ta.value.length, ta.value.length); } });
     var rijmPaneel = q('.sr-rijm');
     function kiesPaneel(w) {
-      rijmPaneel.classList.toggle('is-intro', w === 'intro');
+      rijmPaneel.setAttribute('data-deel', w);
       rijmPaneel.querySelectorAll('[data-paneel]').forEach(function (b) { b.classList.toggle('is-aan', b.getAttribute('data-paneel') === w); });
     }
     rijmPaneel.addEventListener('click', function (e) { var b = e.target.closest('[data-paneel]'); if (b) kiesPaneel(b.getAttribute('data-paneel')); });
@@ -973,7 +1203,7 @@
       boek.gedichten = boek.gedichten.filter(function (x) { return x === g || x.tekst.trim() || x.voor.trim(); });
       boek.actief = g.id;
       ta.value = g.tekst; naam = g.voor; naamVeld.value = g.voor; vast = null;
-      ververs(); tekenNaam(); tekenMenu(); opslaan();
+      ververs(); tekenNaam(); tekenMenu(); zetIngredienten(); tekenParen(); opslaan();
       if (!g.tekst.trim()) { kiesPaneel('intro'); autoIntro = true; naamVeld.focus(); }
       else {
         kiesPaneel('rijm');
@@ -1003,19 +1233,67 @@
     try { tipEl.hidden = localStorage.getItem(TIP_OPSLAG) === 'weg'; } catch (e) { tipEl.hidden = false; }
     q('[data-sr="tip"]').addEventListener('click', function () { tipEl.hidden = true; try { localStorage.setItem(TIP_OPSLAG, 'weg'); } catch (e) {} ververs(); });
     q('.sr-intros').addEventListener('click', function (e) {
-      var b = e.target.closest('[data-intro]'); if (!b) return;
-      var regels = OPENINGEN[+b.getAttribute('data-intro')].map(function (r) { return r.replace('{naam}', naamOf('[naam]')); });
-      var huidig = ta.value.replace(/\s+$/, ''), intro = regels.join('\n');
-      var leegOfVoorbeeld = !huidig || huidig === VOORBEELD;
+      var b = e.target.closest('[data-regels]'); if (!b) return;
+      var d = b.getAttribute('data-regels').split(':'), bron = d[0] === 'brug' ? BRUGGETJES : d[0] === 'eind' ? AFSLUITERS : OPENINGEN;
+      var regels = bron[+d[1]].map(function (r) { return r.replace('{naam}', naamOf('[naam]')); }), blok = regels.join('\n');
+      var v = ta.value, huidig = v.replace(/\s+$/, ''), pos;
       vast = null;
-      zetTekst(leegOfVoorbeeld ? intro + '\n\n' : intro + '\n\n' + huidig + '\n');
+      if (d[0] === 'intro') {
+        var leegOfVoorbeeld = !huidig || huidig === VOORBEELD;
+        zetTekst(leegOfVoorbeeld ? blok + '\n\n' : blok + '\n\n' + huidig + '\n');
+        pos = blok.length + 1;
+      } else if (d[0] === 'eind') {
+        var start = huidig.length;
+        vervangBereik(start, v.length, (huidig ? '\n\n' : '') + blok + '\n');
+        pos = ta.value.length;
+      } else {
+        // bruggetje: na de regel waar de cursor staat, als eigen couplet
+        var c = document.activeElement === ta ? ta.selectionStart : (laatsteSel != null ? laatsteSel : v.length), re = v.indexOf('\n', c); if (re < 0) re = v.length;
+        var regelNu = v.slice(v.lastIndexOf('\n', c - 1) + 1, re);
+        if (!regelNu.trim()) { var rs = v.lastIndexOf('\n', c - 1) + 1; vervangBereik(rs, re, blok + '\n'); pos = rs + blok.length + 1; }
+        else { vervangBereik(re, re, '\n\n' + blok + '\n'); pos = re + blok.length + 3; }
+      }
       kiesPaneel('rijm'); autoIntro = false;
-      var pos = intro.length + 1;
-      ta.focus(); ta.setSelectionRange(pos, pos);
+      ta.focus(); ta.setSelectionRange(Math.min(pos, ta.value.length), Math.min(pos, ta.value.length));
       ververs();
       zoek(eindwoord(regels[regels.length - 1]));
-      api.track('toolkit_rijm_opening', { goodie: SLUG });
+      if (srEl.classList.contains('is-blad')) sluitBlad();
+      api.track('toolkit_rijm_regels', { goodie: SLUG, soort: d[0] });
     });
+
+    // Jouw woorden: cadeau, iets persoonlijks, iets om mee te plagen. Per gedicht bewaard, met meteen rijmwoorden.
+    function tekenIngr(sleutel) {
+      var g = actief(), w = g && g.woorden ? (g.woorden[sleutel] || '') : '', el = q('[data-ingr-rijm="' + sleutel + '"]');
+      var ew = eindwoord(w);
+      if (!E || !ew) { el.innerHTML = ''; return; }
+      var past = nodigLettergrepen(), woorden = [ew.toLowerCase()];
+      // ook het grondwoord: fietsen -> fiets, sokken -> sok (dan krijg je niets, iets, klok)
+      var lw = ew.toLowerCase();
+      if (/en$/.test(lw) && lw.length > 4) {
+        var stam = lw.slice(0, -2);
+        if (/([bdfgklmnprst])\1$/.test(stam)) stam = stam.slice(0, -1);
+        if (E.woorden.has(stam) && stam !== lw) woorden.push(stam);
+      }
+      el.innerHTML = woorden.map(function (wd, i) {
+        var res = rijmen(wd, 'vol', 40).filter(function (r) { return !r.extra; }).slice(0, 10);
+        return (i ? '<div class="sr-lijstkop">Op ' + api.esc(wd) + '</div>' : '') +
+          (res.length ? res.map(function (r) { return knop(r, past, '', wd); }).join('') : '<span class="sr-uitleg" style="margin:4px 8px">Geen volrijm gevonden</span>') +
+          '<button type="button" class="sr-link sr-w" data-zoek="' + api.esc(wd) + '">Alles op ' + api.esc(wd) + '</button>';
+      }).join('');
+    }
+    function zetIngredienten() {
+      var g = actief();
+      INGREDIENTEN.forEach(function (x) { var inp = q('[data-ingr="' + x[0] + '"]'); inp.value = g && g.woorden ? (g.woorden[x[0]] || '') : ''; tekenIngr(x[0]); });
+    }
+    var ingrTimers = {};
+    q('.sr-woordendeel').addEventListener('input', function (e) {
+      var k = e.target.getAttribute('data-ingr'); if (!k) return;
+      var g = actief(); if (!g) return;
+      g.woorden = g.woorden || {}; g.woorden[k] = e.target.value;
+      clearTimeout(ingrTimers[k]);
+      ingrTimers[k] = setTimeout(function () { tekenIngr(k); tekenNaam(); bewaar(); }, 200);
+    });
+
     /* ---------- opmaken en printen ---------- */
     var OPM_OPSLAG = OPSLAG + '-opmaak';
     var opm = { titel: '', onder: 'Sint en Piet', font: 'klassiek', blad: 'mijter', grootte: 30, uitlijning: 'center', vermelding: true };
@@ -1238,6 +1516,189 @@
       if (window.ResizeObserver) new ResizeObserver(maak).observe(cv); else maak();
     })();
 
+    /* ---------- mobiel: rijmbalk boven het toetsenbord, paneel als uitschuifblad ---------- */
+    var balk = q('.sr-rijmbalk'), balkLijst = q('.sr-rb-lijst'), balkWoord = q('.sr-rb-woord');
+    var isMobiel = function () { return window.matchMedia && window.matchMedia('(max-width: 760px)').matches; };
+    // Schermbreed op de telefoon: meet hoeveel marge de pagina eromheen geeft en heft die precies op.
+    function rekBreed() {
+      srEl.style.marginLeft = ''; srEl.style.marginRight = '';
+      if (!isMobiel()) return;
+      srEl.style.marginLeft = '0px'; srEl.style.marginRight = '0px';
+      var r = srEl.getBoundingClientRect(), vb = document.documentElement.clientWidth;
+      srEl.style.marginLeft = (-r.left) + 'px';
+      srEl.style.marginRight = (-(vb - r.right)) + 'px';
+    }
+    rekBreed();
+    var rekTimer = null;
+    window.addEventListener('resize', function () { clearTimeout(rekTimer); rekTimer = setTimeout(rekBreed, 100); });
+    function tekenBalk() {
+      if (!balk) return;
+      var past = nodigLettergrepen();
+      balkWoord.innerHTML = zoekwoord ? 'Rijmt op<b>' + api.esc(zoekwoord) + '</b>' : '';
+      balkLijst.innerHTML = laatsteRes.slice(0, 16).map(function (r) { return knop(r, past); }).join('');
+      balkLijst.scrollLeft = 0;
+    }
+    function plaatsBalk() {
+      var vv = window.visualViewport, kb = 0;
+      if (vv) kb = Math.max(0, window.innerHeight - (vv.height + vv.offsetTop));
+      balk.style.bottom = kb + 'px';
+    }
+    var balkTimer = null;
+    function toonBalk(aan) {
+      clearTimeout(balkTimer);
+      if (aan && isMobiel() && !srEl.classList.contains('is-blad') && !srEl.classList.contains('is-opmaak')) { balk.hidden = false; plaatsBalk(); }
+      else if (!aan) balkTimer = setTimeout(function () { balk.hidden = true; }, 150);
+      else balk.hidden = true;
+    }
+    ta.addEventListener('focus', function () { toonBalk(true); });
+    ta.addEventListener('input', function () { if (balk.hidden) toonBalk(true); });
+    document.addEventListener('focusin', function (e) { if (e.target !== ta && !balk.contains(e.target)) toonBalk(false); });
+    ta.addEventListener('blur', function () { toonBalk(false); });
+    if (window.visualViewport) { window.visualViewport.addEventListener('resize', plaatsBalk); window.visualViewport.addEventListener('scroll', plaatsBalk); }
+    // Tikken in de balk mag het toetsenbord niet sluiten: geen focuswissel, de actie op touchend.
+    var tik = null, getikt = 0;
+    function balkActie(t) {
+      var meer = t.closest('[data-sr="blad-open"]'); if (meer) { openBlad(); return; }
+      var w = t.closest('.sr-w'); if (w) voegIn(w.getAttribute('data-w'));
+    }
+    balk.addEventListener('touchstart', function (e) { var p0 = e.touches[0]; tik = { x: p0.clientX, y: p0.clientY, weg: false }; }, { passive: true });
+    balk.addEventListener('touchmove', function (e) { if (!tik) return; var p0 = e.touches[0]; if (Math.abs(p0.clientX - tik.x) + Math.abs(p0.clientY - tik.y) > 8) tik.weg = true; }, { passive: true });
+    balk.addEventListener('touchend', function (e) { if (tik && !tik.weg) { e.preventDefault(); getikt = Date.now(); balkActie(e.target); } tik = null; });
+    balk.addEventListener('mousedown', function (e) { e.preventDefault(); });
+    balk.addEventListener('click', function (e) { if (Date.now() - getikt < 600) return; balkActie(e.target); });
+    function openBlad() {
+      srEl.classList.add('is-blad'); balk.hidden = true;
+      if (document.activeElement === ta) { laatsteSel = ta.selectionStart; laatsteSelEind = ta.selectionEnd; ta.blur(); }
+      api.track('toolkit_rijm_blad', { goodie: SLUG });
+    }
+    function sluitBlad() { srEl.classList.remove('is-blad'); }
+    root.addEventListener('click', function (e) {
+      if (e.target.closest('.sr-rijmbalk')) return;
+      if (e.target.closest('[data-sr="blad-open"]')) openBlad();
+      else if (e.target.closest('[data-sr="blad-dicht"]')) sluitBlad();
+    });
+
+    /* ---------- rondleiding: de eerste keer loopt de tool met je langs de onderdelen ---------- */
+    var TOUR_OPSLAG = 'edtk-sintelligentie-uitleg', tour = null;
+    function alle(s) { return Array.prototype.slice.call(root.querySelectorAll(s)); }
+    var TOUR = [
+      { doel: function () { return [q('.sr-vlak')]; }, titel: 'Jij schrijft het gedicht',
+        tekst: 'Typ hier je gedicht. Er zit geen AI in deze tool: jij schrijft, de tool helpt met rijm en ritme.' },
+      { doel: function () { return alle('.sr-g').concat([q('.sr-kopregel span')]); }, titel: 'Lettergrepen',
+        tekst: 'Het cijfer voor elke regel is het aantal lettergrepen. Oranje betekent: deze regel heeft 3 of meer lettergrepen meer of minder dan de regel waarop hij rijmt.' },
+      { doel: function () { return alle('.sr-chips > *').concat([q('.sr-kopregel span:last-child')]); }, titel: 'Rijmschema',
+        tekst: 'De letters rechts laten zien welke regels op elkaar rijmen. Zelfde letter, zelfde rijm. De rijmwoorden zelf krijgen in je tekst dezelfde kleur.' },
+      { alleen: 'desk', doel: function () { return [q('.sr-rijm')]; }, titel: 'Rijmwoorden',
+        tekst: 'Klik op een woord in je gedicht en hier verschijnen woorden die erop rijmen. Klik op een rijmwoord en het komt aan het eind van je regel. Met het sterretje bewaar je een rijmpaar.' },
+      { alleen: 'desk', doel: function () { return [q('.sr-paneeltabs')]; }, titel: 'Meer schrijfhulp',
+        tekst: 'Jouw woorden: vul het cadeau of iets persoonlijks in en krijg woorden die erop rijmen. Rijmparen: de paren die je met het sterretje bewaarde. Introducties: klassieke openingen, bruggetjes en afsluiters.' },
+      { alleen: 'mob', doel: function () { return [q('.sr-vlak')]; }, titel: 'Rijmwoorden',
+        tekst: 'Tik op een woord in je gedicht. Boven je toetsenbord verschijnen woorden die erop rijmen. Tik er een aan en het komt aan het eind van je regel.' },
+      { alleen: 'mob', doel: function () { return [q('[data-sr="blad-open"]')]; }, titel: 'Meer schrijfhulp',
+        tekst: 'Hier vind je alles: rijmwoorden zoeken, Jouw woorden (rijm op het cadeau of iets persoonlijks), je bewaarde Rijmparen en klassieke Introducties.' },
+      { doel: function () { return [q('.sr-voor')]; }, titel: 'Voor wie en je gedichten',
+        tekst: 'Vul de naam in, dan komt die in de introducties en op de print. Bij Mijn gedichten begin je een nieuw gedicht of open je een eerder gedicht. Alles blijft in deze browser op dit apparaat.' },
+      { doel: function () { return [q('.sr-stand')]; }, titel: 'Opmaken en printen',
+        tekst: 'Klaar met schrijven? Bij Opmaken kies je een lettertype en een Sint-thema, en print je het gedicht of bewaar je het als PDF.' },
+      { doel: function () { return alle('.sr-deel'); }, titel: 'Delen',
+        tekst: 'Stuur je gedicht via WhatsApp of kopieer de tekst. Met Tool delen stuur je Sintelligentie door naar iemand die ook nog moet dichten.' }
+    ];
+    function tourStappen() { var m = isMobiel(); return TOUR.filter(function (t) { return !t.alleen || t.alleen === (m ? 'mob' : 'desk'); }); }
+    function tourRect(els) {
+      var l = Infinity, t = Infinity, r = -Infinity, b = -Infinity;
+      els.forEach(function (el) {
+        if (!el) return; var x = el.getBoundingClientRect(); if (!x.width && !x.height) return;
+        l = Math.min(l, x.left); t = Math.min(t, x.top); r = Math.max(r, x.right); b = Math.max(b, x.bottom);
+      });
+      return l === Infinity ? null : { left: l, top: t, right: r, bottom: b, width: r - l, height: b - t };
+    }
+    function tourPlaats() {
+      if (!tour) return;
+      var stap = tour.stappen[tour.i], box = tourRect(stap.doel()), pad = 6, gat = tour.gat, kaart = tour.kaart;
+      var vw = document.documentElement.clientWidth, vh = window.innerHeight;
+      if (!box) { gat.style.width = gat.style.height = '0px'; gat.style.left = vw / 2 + 'px'; gat.style.top = vh / 2 + 'px'; }
+      else {
+        gat.style.left = (box.left - pad) + 'px'; gat.style.top = (box.top - pad) + 'px';
+        gat.style.width = (box.width + pad * 2) + 'px'; gat.style.height = (box.height + pad * 2) + 'px';
+      }
+      var kw = kaart.offsetWidth, kh = kaart.offsetHeight, m = 16, x, y;
+      if (!box) { x = (vw - kw) / 2; y = (vh - kh) / 2; }
+      else if (vh - box.bottom - pad >= kh + m * 2) { y = box.bottom + pad + 12; x = box.left + box.width / 2 - kw / 2; }
+      else if (box.top - pad >= kh + m * 2) { y = box.top - pad - 12 - kh; x = box.left + box.width / 2 - kw / 2; }
+      else if (box.left - pad >= kw + m * 2) { x = box.left - pad - 12 - kw; y = box.top + box.height / 2 - kh / 2; }
+      else if (vw - box.right - pad >= kw + m * 2) { x = box.right + pad + 12; y = box.top + box.height / 2 - kh / 2; }
+      else { x = (vw - kw) / 2; y = vh - kh - m; }
+      kaart.style.left = Math.max(m, Math.min(x, vw - kw - m)) + 'px';
+      kaart.style.top = Math.max(m, Math.min(y, vh - kh - m)) + 'px';
+    }
+    function tourToon() {
+      var stap = tour.stappen[tour.i], n = tour.stappen.length, els = stap.doel().filter(Boolean);
+      tour.kaart.querySelector('h3').textContent = stap.titel;
+      tour.kaart.querySelector('p').textContent = stap.tekst;
+      tour.kaart.querySelector('.sr-tour-teller').textContent = (tour.i + 1) + ' van ' + n;
+      tour.kaart.querySelector('[data-tour="terug"]').hidden = tour.i === 0;
+      tour.kaart.querySelector('[data-tour="stop"]').hidden = tour.i === n - 1;
+      tour.kaart.querySelector('[data-tour="verder"]').textContent = tour.i === n - 1 ? 'Aan de slag' : 'Volgende';
+      var box = tourRect(els);
+      if (box && (box.top < 80 || box.bottom > window.innerHeight - 80)) {
+        var midden = window.scrollY + box.top + box.height / 2 - window.innerHeight / 2;
+        window.scrollTo(0, Math.max(0, midden));
+      }
+      tourPlaats();
+      requestAnimationFrame(tourPlaats);
+      tour.kaart.querySelector('[data-tour="verder"]').focus({ preventScroll: true });
+    }
+    function tourStop(klaar) {
+      if (!tour) return;
+      api.track('toolkit_rijm_uitleg', { goodie: SLUG, actie: klaar ? 'klaar' : 'overgeslagen', stap: tour.i + 1 });
+      tour.el.remove(); window.removeEventListener('scroll', tour.opnieuw, true); window.removeEventListener('resize', tour.opnieuw);
+      document.removeEventListener('keydown', tour.toets, true);
+      tour = null;
+      try { localStorage.setItem(TOUR_OPSLAG, 'gezien'); localStorage.setItem(TIP_OPSLAG, 'weg'); } catch (e) {}
+      tipEl.hidden = true; ververs();
+    }
+    function tourStart() {
+      if (tour) return;
+      wisselStand('schrijf'); sluitBlad(); toonBalk(false);
+      if (document.activeElement && root.contains(document.activeElement)) document.activeElement.blur();
+      alle('.sr-deelmenu').forEach(function (m) { m.hidden = true; });
+      var el = document.createElement('div');
+      el.className = 'sr-tour'; el.setAttribute('role', 'dialog'); el.setAttribute('aria-modal', 'true'); el.setAttribute('aria-label', 'Uitleg');
+      el.innerHTML = '<div class="sr-tour-gat"></div><div class="sr-tour-kaart" aria-live="polite"><h3></h3><p></p>' +
+        '<div class="sr-tour-voet"><span class="sr-tour-teller"></span><button type="button" data-tour="stop">Overslaan</button>' +
+        '<button type="button" data-tour="terug">Vorige</button><button type="button" data-tour="verder">Volgende</button></div></div>';
+      srEl.appendChild(el);
+      var raf = 0;
+      tour = { el: el, gat: el.querySelector('.sr-tour-gat'), kaart: el.querySelector('.sr-tour-kaart'), stappen: tourStappen(), i: 0,
+        opnieuw: function () { cancelAnimationFrame(raf); raf = requestAnimationFrame(tourPlaats); },
+        toets: function (e) {
+          if (e.key === 'Escape') { e.preventDefault(); tourStop(false); }
+          else if (e.key === 'ArrowRight') { e.preventDefault(); tourVerder(1); }
+          else if (e.key === 'ArrowLeft') { e.preventDefault(); tourVerder(-1); }
+        } };
+      el.addEventListener('click', function (e) {
+        var b = e.target.closest('[data-tour]'); if (!b) return;
+        var w = b.getAttribute('data-tour');
+        if (w === 'stop') tourStop(false); else tourVerder(w === 'verder' ? 1 : -1);
+      });
+      window.addEventListener('scroll', tour.opnieuw, true); window.addEventListener('resize', tour.opnieuw);
+      document.addEventListener('keydown', tour.toets, true);
+      api.track('toolkit_rijm_uitleg', { goodie: SLUG, actie: 'start' });
+      tourToon();
+    }
+    function tourVerder(d) {
+      var i = tour.i + d;
+      if (i < 0) return;
+      if (i >= tour.stappen.length) { tourStop(true); return; }
+      tour.i = i; tourToon();
+    }
+    q('[data-sr="uitleg"]').addEventListener('click', tourStart);
+    function tourEersteKeer() {
+      var gezien = false;
+      try { gezien = localStorage.getItem(TOUR_OPSLAG) === 'gezien'; } catch (e) { gezien = true; }
+      if (!gezien && srEl.isConnected) setTimeout(tourStart, 500);
+    }
+
     /* ---------- start ---------- */
     try { var b0 = JSON.parse(localStorage.getItem(LIJST_OPSLAG) || 'null'); if (b0 && b0.gedichten && b0.gedichten.length) boek = b0; } catch (e) {}
     if (!boek.gedichten.length) {
@@ -1247,7 +1708,7 @@
     }
     var g0 = actief(); boek.actief = g0.id;
     ta.value = g0.tekst; naam = g0.voor; naamVeld.value = naam;
-    tekenNaam(); tekenMenu(); opslaan();
+    tekenNaam(); tekenMenu(); zetIngredienten(); tekenParen(); opslaan();
     ververs();
 
     fetch(api.base + 'goodies/sint-rijmhulp-data.txt?v=1').then(function (r) {
@@ -1255,11 +1716,12 @@
       return r.text();
     }).then(function (tekst) {
       E = bouw(tekst);
-      ververs();
+      ververs(); zetIngredienten(); tekenParen();
       var rg = regelsVan(ta.value), laatsteR = -1;
       rg.forEach(function (r, i) { if (r.trim()) laatsteR = i; });
       if (laatsteR < 0) { zoek('Sinterklaas'); kiesPaneel('intro'); autoIntro = true; }
       else if (!doelOpRegel(laatsteR)) zoek('Sinterklaas');
+      tourEersteKeer();
     }).catch(function () {
       status.textContent = 'Het rijmwoordenboek laadt nu niet. Ververs de pagina en probeer het opnieuw.';
     });
