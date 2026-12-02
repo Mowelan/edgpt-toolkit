@@ -2,7 +2,7 @@
  * Guide www.ed-gpt.nl/poster (2-12-2026): bestemming van "Comment POSTER" uit clone-video #039 "€1 design vs €1.000 design".
  * Opzet volgt de council van 2-12-2026 (stukmap 039/guide/council-transcript-20261202.md):
  *  - de vijf stappen en de prompts staan open; alleen de huisstijlmap-template gaat per mail (mailadres via de DM)
- *  - onderaan wie Ed is en wat hij verkoopt (marketingteams trainen), CTA "stuur TEAM in een DM"; geen adviesgesprek
+ *  - onderaan wie Ed is en wat hij verkoopt, CTA "stuur WERK in een DM" (2-12: TEAM was te specifiek, niet iedereen heeft een team); geen adviesgesprek
  * Stijl: dezelfde huisstijl als de live /gif-pagina (Raleway, Space Grotesk, geel #FFD02F, papier), zodat de guides één familie zijn.
  *
  * Squarespace-codeblok (twee regels), pagina 'Poster', slug poster, Not Linked:
@@ -180,9 +180,9 @@
         '<div>Huisstijlmap/</div><div class="s">Logo’s/</div><div class="s">Fonts/</div><div class="s">Kleuren/kleuren.txt</div><div class="s">Inspiratie/</div><div class="s">prompt-poster.txt</div><div class="s">voorbeeldposter.html</div>' +
       '</div></section>' +
       '<section class="pg-blok pg-team pg-rv">' +
-        '<h2>Dit met je eigen merk, voor je hele team?</h2>' +
-        '<p>Ik ben Ed en ik train marketingteams om precies dit te doen: AI laten werken met jullie eigen huisstijl, zodat iedereen in het team visuals maakt die kloppen. In de training werken we met jullie eigen merk en jullie eigen werk.</p>' +
-        '<div class="pg-cta"><a class="pg-btn" href="' + DM + '" target="_blank" rel="noopener" data-meet="poster_team_dm">Stuur TEAM in een DM</a></div>' +
+        '<h2>Wil je dit ook op je werk gebruiken?</h2>' +
+        '<p>Ik ben Ed en ik leer mensen en teams om AI te laten werken met de huisstijl van hun eigen bedrijf, zodat alles wat ze maken klopt. Dat doe ik met jullie eigen merk en jullie eigen werk, niet met voorbeelden.</p>' +
+        '<div class="pg-cta"><a class="pg-btn" href="' + DM + '" target="_blank" rel="noopener" data-meet="poster_team_dm">Stuur WERK in een DM</a></div>' +
       '</section>' +
     '</div>';
 
