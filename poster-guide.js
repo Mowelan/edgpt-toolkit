@@ -2,6 +2,7 @@
  * Guide www.ed-gpt.nl/poster (2-12-2026): bestemming van "Comment POSTER" uit clone-video #039 "€1 design vs €1.000 design".
  * Opzet volgt de council van 2-12-2026 (stukmap 039/guide/council-transcript-20261202.md):
  *  - de vijf stappen en de prompts staan open; alleen de huisstijlmap-template gaat per mail (mailadres via de DM)
+ *  - mailformulier staat bovenaan direct onder de slider én onderaan (3-12: 13 reageerders, 0 aanmeldingen met alleen onderaan)
  *  - onderaan wie Ed is en wat hij verkoopt, CTA "stuur WERK in een DM" (2-12: TEAM was te specifiek, niet iedereen heeft een team); geen adviesgesprek
  * Stijl: dezelfde huisstijl als de live /gif-pagina (Raleway, Space Grotesk, geel #FFD02F, papier), zodat de guides één familie zijn.
  *
@@ -110,6 +111,7 @@
     '.pg-blok{border-radius:28px;padding:clamp(28px,4vw,52px);margin:0 auto clamp(40px,6vw,72px);max-width:1080px;}' +
     '.pg-template{background:var(--yt);border:1px solid rgba(26,26,26,.1);display:grid;grid-template-columns:1.2fr .8fr;gap:28px;align-items:center;}' +
     '.pg-map{font:15px/1.9 "JetBrains Mono",ui-monospace,Menlo,monospace;background:#fff;border-radius:16px;padding:18px 20px;box-shadow:0 20px 40px -30px rgba(26,26,26,.35);}' +
+    '.pg-boven{margin-top:0;}' +
     '.pg-map div{white-space:nowrap;}.pg-map .s{padding-left:22px;color:var(--ink70);}' +
     '.pg-team{background:var(--ink);color:#fff;}' +
     '.pg-team h2{color:#fff;}.pg-team p{color:rgba(255,255,255,.8);max-width:58ch;}' +
@@ -149,6 +151,25 @@
     return '<section class="pg-stap pg-rv' + (i % 2 ? ' om' : '') + '" id="stap-' + (i + 1) + '"><div class="pg-tekst"><div class="pg-nr"><b>' + (i + 1) + '</b>STAP ' + (i + 1) + ' VAN 5</div><h2>' + esc(s.kop) + '</h2>' + tekst + '</div>' + beeld + '</section>';
   }
 
+  /* template-blok: bovenaan direct onder de slider en nog eens onderaan (Ed, 3-12) */
+  function templateBlok(plek) {
+    var boven = plek === 'boven', id = 'pg-mail-' + plek;
+    return '<section class="pg-blok pg-template' + (boven ? ' pg-boven' : ' pg-rv') + '"' + (boven ? ' id="template"' : '') + ' data-plek="' + plek + '"><div>' +
+        '<span class="pg-kicker">Gratis in je mail</span>' +
+        '<h2 style="margin-top:16px">' + (boven ? 'De huisstijlmap-template' : 'Nog geen template? Hij staat zo in je mail') + '</h2>' +
+        '<p>De mappenstructuur uit stap 2, een kleuren.txt om in te vullen, de prompt uit stap 3 en een voorbeeldposter in HTML die je meteen kunt openen en aanpassen.</p>' +
+        '<form class="pg-form" novalidate>' +
+          '<label class="pg-sr" for="' + id + '">Je e-mailadres</label>' +
+          '<div class="pg-veld"><input id="' + id + '" name="email" type="email" autocomplete="email" placeholder="jij@bedrijf.nl" required>' +
+          '<button class="pg-btn" type="submit">Mail me de template</button></div>' +
+          '<label class="pg-vink"><input type="checkbox" name="nieuwsbrief" value="ja"> Ja, stuur me ook je AI-tips voor marketing. Los van de template, afmelden kan altijd.</label>' +
+          '<p class="pg-melding" role="status" aria-live="polite"></p>' +
+        '</form>' +
+      '</div><div class="pg-map" aria-label="Inhoud van de template">' +
+        '<div>Huisstijlmap/</div><div class="s">Logo’s/</div><div class="s">Fonts/</div><div class="s">Kleuren/kleuren.txt</div><div class="s">Inspiratie/</div><div class="s">prompt-poster.txt</div><div class="s">voorbeeldposter.html</div>' +
+      '</div></section>';
+  }
+
   function render(root) {
     if (!document.getElementById('pg-css')) { var st = document.createElement('style'); st.id = 'pg-css'; st.textContent = CSS; document.head.appendChild(st); }
     root.innerHTML = '<div class="pg">' +
@@ -164,21 +185,9 @@
         '<span class="lijn"></span><button class="greep" type="button" aria-label="Schuif tussen voor en na">' + PIJL + '</button>' +
         '<span class="lab l">€1</span><span class="lab r">€1.000</span>' +
       '</div></header>' +
+      templateBlok('boven') +
       '<div class="pg-body">' + STAPPEN.map(stap).join('') + '</div>' +
-      '<section class="pg-blok pg-template pg-rv" id="template"><div>' +
-        '<span class="pg-kicker">Gratis in je mail</span>' +
-        '<h2 style="margin-top:16px">De huisstijlmap-template</h2>' +
-        '<p>De mappenstructuur uit stap 2, een kleuren.txt om in te vullen, de prompt uit stap 3 en een voorbeeldposter in HTML die je meteen kunt openen en aanpassen.</p>' +
-        '<form class="pg-form" novalidate>' +
-          '<label class="pg-sr" for="pg-mail">Je e-mailadres</label>' +
-          '<div class="pg-veld"><input id="pg-mail" name="email" type="email" autocomplete="email" placeholder="jij@bedrijf.nl" required>' +
-          '<button class="pg-btn" type="submit">Mail me de template</button></div>' +
-          '<label class="pg-vink"><input type="checkbox" name="nieuwsbrief" value="ja"> Ja, stuur me ook je AI-tips voor marketing. Los van de template, afmelden kan altijd.</label>' +
-          '<p class="pg-melding" role="status" aria-live="polite"></p>' +
-        '</form>' +
-      '</div><div class="pg-map" aria-label="Inhoud van de template">' +
-        '<div>Huisstijlmap/</div><div class="s">Logo’s/</div><div class="s">Fonts/</div><div class="s">Kleuren/kleuren.txt</div><div class="s">Inspiratie/</div><div class="s">prompt-poster.txt</div><div class="s">voorbeeldposter.html</div>' +
-      '</div></section>' +
+      templateBlok('onder') +
       '<section class="pg-blok pg-team pg-rv">' +
         '<h2>Wil je dit ook op je werk gebruiken?</h2>' +
         '<p>Ik ben Ed en ik leer mensen en teams om AI te laten werken met de huisstijl van hun eigen bedrijf, zodat alles wat ze maken klopt. Dat doe ik met jullie eigen merk en jullie eigen werk, niet met voorbeelden.</p>' +
@@ -189,7 +198,7 @@
     var pg = root.querySelector('.pg');
     vergelijk(pg.querySelector('.pg-vn'));
     kopieer(pg);
-    aanmelden(pg.querySelector('.pg-form'));
+    pg.querySelectorAll('.pg-form').forEach(aanmelden);
     binnen(pg);
     videos(pg);
     pg.querySelectorAll('[data-meet]').forEach(function (a) { a.addEventListener('click', function () { meet(a.getAttribute('data-meet')); }); });
@@ -250,7 +259,7 @@
       var nb = form.nieuwsbrief.checked;
       Promise.all([brevo(AANMELD_URL)].concat(nb ? [brevo(NIEUWSBRIEF_URL)] : [])).then(function () {
         zeg('Gelukt! De template komt naar ' + mail + '. Check ook je spam.', 'ok');
-        meet('poster_template_aanvraag', { nieuwsbrief: nb ? 'ja' : 'nee' });
+        meet('poster_template_aanvraag', { nieuwsbrief: nb ? 'ja' : 'nee', plek: form.closest('[data-plek]').getAttribute('data-plek') });
         form.reset();
       }, function () { zeg('Dat ging mis. Probeer het zo nog eens.', 'fout'); }).then(function () { knop.disabled = false; });
     });
